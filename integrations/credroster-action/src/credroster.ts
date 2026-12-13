@@ -1,8 +1,8 @@
 // Credroster's machine API, version 1: GET /api/v1/credentials/{spec-key} with the workload's OIDC token.
 //
 // This file is the action's whole contract with the server. A major version of the action speaks one version of the
-// API; when Credroster adds /api/v2, a new major version of the action moves to it, and pipelines pinned to @v1 keep
-// working against servers that still serve v1.
+// API; when Credroster adds /api/v2, a new major version of the action moves to it, and pipelines pinned to the old
+// major version keep working against servers that still serve v1.
 import { describeClaims } from './oidc.js'
 
 export const API_PATH = '/api/v1/credentials/'
