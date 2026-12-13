@@ -53,7 +53,7 @@ function describeClaims(jwt) {
 
 // src/credroster.ts
 var API_PATH = "/api/v1/credentials/";
-var ACTION_VERSION = true ? "1.0.0" : "dev";
+var ACTION_VERSION = true ? "0.1.0" : "dev";
 function credrosterUrl(raw) {
   let u;
   try {

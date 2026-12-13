@@ -42,7 +42,7 @@ repositories of their own, because GitHub and Buildkite resolve them only at a r
    integrations/credroster-action/ ../credroster-action/`. Commit there on a branch and open a pull request: `main`
    takes changes only through pull requests, and the action's CI must pass. The release repositories keep their own
    CI, licence and `.gitignore`.
-3. Once it is merged, tag the merge commit (`v1.0.0`) and move the major tag (`v1`) for the action; the plugin is
+3. Once it is merged, tag the merge commit (`v0.1.0` was the first) and move the major tag (`v0`) for the action; the plugin is
    referenced by full version (`#v1.0.0`).
 
 The GitLab template needs no copy: pipelines `include` it from this repository by CLI release tag.

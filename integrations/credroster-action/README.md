@@ -18,7 +18,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: credroster/credroster-action@v1      # pin a commit SHA in production
+      - uses: credroster/credroster-action@v0      # pin a commit SHA in production
         with:
           url: https://credroster.example.com
           identity: 0f3b6c1e-...                  # the audience is <url>/w/<identity>
@@ -28,7 +28,7 @@ jobs:
       - run: ./deploy.sh                          # sees DEPLOY_KEY and NPM_TOKEN
 ```
 
-On Gitea and Forgejo, use the full address: `uses: https://github.com/credroster/credroster-action@v1`. Forgejo
+On Gitea and Forgejo, use the full address: `uses: https://github.com/credroster/credroster-action@v0`. Forgejo
 also needs `enable-openid-connect: true` on the workflow or job. Pull requests from forks get no OIDC token on any of
 the three; the step fails and says so.
 
@@ -67,10 +67,12 @@ They never contain a value or the token.
 
 ## Versions and the Credroster API
 
-A major version of the action speaks one version of Credroster's machine API: `v1` calls `/api/v1/credentials`. Minor
-and patch releases add inputs and fix bugs without changing that, so `@v1` keeps working with every Credroster that
-serves API v1. If Credroster adds an incompatible `/api/v2`, it comes in `v2` of the action, and pipelines move when
-they choose to. Pin a full commit SHA in production (`uses: credroster/credroster-action@<sha> # v1.0.0`) and let a
+The action calls Credroster's machine API v1 (`/api/v1/credentials`). It is at 0.x: `@v0` follows the newest 0.x
+release, patch releases fix bugs, and a minor release may still change inputs, so read the
+[release notes](https://github.com/credroster/credroster-action/releases) before moving to a new minor version. From
+1.0 on, a major version keeps calling one API version and minor and patch releases only add inputs and fix bugs, so
+`@v1` will keep working with every Credroster that serves API v1; an incompatible `/api/v2` would come in a new major
+version. Pin a full commit SHA in production (`uses: credroster/credroster-action@<sha> # v0.1.0`) and let a
 dependency bot bump it.
 
 ## Runners
