@@ -1,0 +1,23 @@
+[tools]
+go = "1.26"
+node = "24"
+pnpm = "12"
+# Code style (docs/code-style.md)
+"aqua:golangci/golangci-lint" = "2"
+"aqua:koalaman/shellcheck" = "0.11"
+
+[tasks.lint]
+description = "Check code style: golangci-lint, shellcheck, oxlint and Prettier for the action, markdownlint (docs/code-style.md)"
+run = """
+golangci-lint run ./...
+shellcheck -S warning build.sh integrations/install-cli.sh integrations/test/run.sh integrations/credroster-buildkite-plugin/hooks/environment integrations/credroster-buildkite-plugin/lib/install-cli.sh
+(cd integrations/credroster-action && pnpm lint && pnpm format:check)
+npx -y markdownlint-cli2@0.18.1 "**/*.md" "#**/node_modules/**"
+"""
+
+[tasks.format]
+description = "Format Go (gofmt, goimports) and the action's TypeScript (Prettier)"
+run = """
+golangci-lint fmt ./...
+(cd integrations/credroster-action && pnpm format)
+"""

@@ -1,0 +1,7 @@
+# Release builds (build.sh) and a locally built binary. Only the root dist/: the action commits its own dist/.
+/dist/
+/credroster
+/credroster.exe
+# The action's dependencies
+node_modules/
+.DS_Store

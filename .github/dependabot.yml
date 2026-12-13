@@ -1,0 +1,26 @@
+# Weekly dependency updates. Minor and patch updates are grouped into one pull request per ecosystem; major updates
+# come one by one. The GitHub Action's dependencies are updated here, in integrations/credroster-action, and copied to
+# credroster/credroster-action on release (docs/releasing.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { update-types: [minor, patch] }
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      go: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm   # pnpm, through the lockfile
+    directory: /integrations/credroster-action
+    schedule: { interval: weekly }
+    groups:
+      action: { update-types: [minor, patch] }
+    ignore:
+      # The Action runs on Node 24 (action.yml); its types follow that, not the newest Node.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
