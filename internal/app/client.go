@@ -12,13 +12,17 @@ import (
 	"time"
 )
 
-// Spec is one entry of GET /api/v1/credentials: a spec the token may read.
+// Spec is one entry of GET /api/v1/credentials: a spec the token may read. For a CLI session, Owner is "self" for
+// the person's own value, a team's key for the one team whose value is read, and null when several teams hold one
+// (choose with --team); Teams lists the keys of the teams that hold one.
 type Spec struct {
-	SpecID    string `json:"specId"`
-	Key       string `json:"key"`
-	Name      string `json:"name"`
-	Source    string `json:"source"`
-	Available bool   `json:"available"`
+	SpecID    string   `json:"specId"`
+	Key       string   `json:"key"`
+	Name      string   `json:"name"`
+	Source    string   `json:"source"`
+	Available bool     `json:"available"`
+	Owner     *string  `json:"owner,omitempty"`
+	Teams     []string `json:"teams,omitempty"`
 }
 
 // Value is GET /api/v1/credentials/{spec}: the current value of a spec.
@@ -29,6 +33,8 @@ type Value struct {
 	Value        string     `json:"value"`
 	Verification string     `json:"verification"`
 	Expiry       *time.Time `json:"expiry"`
+	// Owner is "self" or a team's key for a CLI session; empty for exchange tokens and workloads.
+	Owner string `json:"owner,omitempty"`
 }
 
 // Client speaks Credroster's credentials API (/api/v1/credentials) with an exchange token.
@@ -38,6 +44,7 @@ type Client struct {
 	workload bool   // the token is a workload's OIDC token, not an exchange token
 	session  bool   // the token is a person's CLI session from signing in with the browser
 	policy   string // ?policy= when several trust policies match
+	team     string // ?team= for a CLI session: read this team's shared credential
 	http     *http.Client
 }
 
@@ -49,6 +56,7 @@ type APIError struct {
 	Spec     string // the spec asked for, empty for the list
 	Workload bool
 	Session  bool
+	Team     string // the team --team named, if any
 	Claims   string // for a workload token: its issuer, audience and claims, which are not secret
 }
 
@@ -70,16 +78,29 @@ func (e *APIError) Error() string {
 			return "several trust policies match this token; name one with --policy" + server
 		}
 	}
+	if e.Session && e.Team != "" {
+		switch e.Status {
+		case http.StatusForbidden:
+			return fmt.Sprintf("you are not in the team %q, as your identity provider said when you signed in%s. "+
+				"If you were added since, run `credroster login` again.", e.Team, server)
+		case http.StatusNotFound:
+			return fmt.Sprintf("the team %q holds no active credential for %q%s. Its team admins add it on the "+
+				"team's page.", e.Team, e.Spec, server)
+		}
+	}
 	if e.Session {
 		switch e.Status {
+		case http.StatusConflict:
+			return fmt.Sprintf("several of your teams hold %q and you hold none yourself%s. Choose one with "+
+				"--team KEY; `credroster ls` shows which teams hold it.", e.Spec, server)
 		case http.StatusUnauthorized:
 			return "Credroster did not accept the session: it expired or was ended, or your user is deactivated" +
 				server + ". Run `credroster login` to sign in again."
 		case http.StatusForbidden:
 			return fmt.Sprintf("there is no spec %q%s. `credroster ls` lists the credentials you hold.", e.Spec, server)
 		case http.StatusNotFound:
-			return fmt.Sprintf("you hold no active credential for %q%s. Add one on the Credentials page; "+
-				"`credroster ls` lists the ones you hold.", e.Spec, server)
+			return fmt.Sprintf("neither you nor your teams hold an active credential for %q%s. Add one on the "+
+				"Credentials page; `credroster ls` lists the ones you can read.", e.Spec, server)
 		}
 	}
 	switch e.Status {
@@ -170,8 +191,15 @@ func (c *Client) Get(spec string) (*Value, error) {
 
 func (c *Client) get(path, spec string, out any) error {
 	target := c.base.String() + path
+	query := url.Values{}
 	if c.policy != "" {
-		target += "?policy=" + url.QueryEscape(c.policy)
+		query.Set("policy", c.policy)
+	}
+	if c.team != "" {
+		query.Set("team", c.team)
+	}
+	if len(query) > 0 {
+		target += "?" + query.Encode()
 	}
 	req, err := http.NewRequest(http.MethodGet, target, nil)
 	if err != nil {
@@ -203,7 +231,7 @@ func (c *Client) get(path, spec string, out any) error {
 				resp.StatusCode, resp.Header.Get("Location"))
 		}
 		apiErr := &APIError{Status: resp.StatusCode, Message: e.Message, Spec: spec, Workload: c.workload,
-			Session: c.session}
+			Session: c.session, Team: c.team}
 		if c.workload {
 			apiErr.Claims = describeClaims(c.token)
 		}

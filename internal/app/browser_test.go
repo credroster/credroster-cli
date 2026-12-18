@@ -124,7 +124,7 @@ func TestBrowserLoginSavesASession(t *testing.T) {
 	if code := h.run("get", "deploy-key"); code != 0 || h.stdout.String() != "alice-key" {
 		t.Fatalf("get: %d %q %q", code, h.stdout.String(), h.stderr.String())
 	}
-	if code := h.run("get", "other"); code != 1 || !strings.Contains(h.stderr.String(), "you hold no active credential") {
+	if code := h.run("get", "other"); code != 1 || !strings.Contains(h.stderr.String(), "nor your teams hold an active credential") {
 		t.Fatalf("get other: %d %q", code, h.stderr.String())
 	}
 	if code := h.run("logout"); code != 0 || !strings.Contains(h.stderr.String(), "session is ended") || !srv.ended {
