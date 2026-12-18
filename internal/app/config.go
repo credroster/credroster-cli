@@ -21,6 +21,7 @@ const (
 	EnvIdentity = "CREDROSTER_IDENTITY"
 	EnvAudience = "CREDROSTER_AUDIENCE"
 	EnvPolicy   = "CREDROSTER_POLICY"
+	EnvTeam     = "CREDROSTER_TEAM"
 	EnvMask     = "CREDROSTER_MASK"
 )
 
@@ -119,6 +120,7 @@ type conn struct {
 	identity     string
 	audience     string
 	policy       string
+	team         string
 	sys          IO
 }
 
@@ -132,6 +134,7 @@ func (c *conn) register(fs interface {
 	fs.StringVar(&c.identity, "identity", "", "with --oidc: the identity's id; the audience is <url>/w/<id>")
 	fs.StringVar(&c.audience, "audience", "", "with --oidc: the audience to ask for, when the policy's is not <url>/w/<id>")
 	fs.StringVar(&c.policy, "policy", "", "with --oidc: the trust policy to use when several match")
+	fs.StringVar(&c.team, "team", "", "with a session from `credroster login`: read this team's shared credentials (its key)")
 }
 
 func readToken(r io.Reader) (string, error) {
@@ -162,7 +165,11 @@ func (c *conn) resolve() (*Client, error) {
 	if u == "" {
 		return nil, errors.New("no Credroster address: set " + EnvURL + ", pass --url, or run `credroster login`")
 	}
+	team := firstNonEmpty(c.team, c.env(EnvTeam))
 	if mode := firstNonEmpty(c.oidc, c.env(EnvOIDC)); mode != "" {
+		if team != "" {
+			return nil, usagef("--team is for a session from `credroster login`; a workload reads as its identity")
+		}
 		return c.workload(u, mode)
 	}
 	token := ""
@@ -192,7 +199,11 @@ func (c *conn) resolve() (*Client, error) {
 			return nil, err
 		}
 		client.session = true
+		client.team = team
 		return client, nil
+	}
+	if team != "" {
+		return nil, usagef("--team is for a session from `credroster login`; an exchange token reads as its owner")
 	}
 	if token == "" {
 		return nil, errors.New("no token: set " + EnvToken + ", pass --token-file, or run `credroster login`. " +

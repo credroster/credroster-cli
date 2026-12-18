@@ -58,7 +58,7 @@ Usage:
                                          save an exchange token instead (read from stdin or a prompt);
                                          also when stdin is not a terminal or $CREDROSTER_TOKEN is set
   credroster logout                       end the session or forget the saved token
-  credroster ls [--json]                  list the specs the token may read
+  credroster ls [--json] [--team KEY]     list the specs the token may read
   credroster get SPEC [--json]            print one credential's value
   credroster env [MAPPING...] [--config FILE] [--all] [--format FORMAT] [--out FILE]
                                          print the values, or write them to a file; FORMAT is shell,
@@ -71,6 +71,10 @@ Usage:
 
 MAPPING is spec-key (variable DEPLOY_KEY for deploy-key) or spec-key=NAME; -c/--credential takes the same.
 A --config file is dotenv; values of the form credroster://spec-key are read from Credroster.
+
+With a session from credroster login, you read your own credentials and your teams' shared ones. Your own value comes
+first; with none, the one team's that holds one. When several of your teams hold it:
+  --team KEY           read that team's shared credential (also $CREDROSTER_TEAM); on ls, list only that team's
 
 With an exchange token (people, scripts, agents):
   --url URL            Credroster's address (default $CREDROSTER_URL, then the saved login)
@@ -410,15 +414,44 @@ func list(args []string, sys IO) error {
 		return nil
 	}
 	w := tabwriter.NewWriter(sys.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "KEY\tNAME\tSOURCE\tAVAILABLE")
+	// A CLI session also reads its teams' shared credentials: say whose value each one is.
+	owners := false
+	for _, s := range specs {
+		owners = owners || s.Owner != nil || len(s.Teams) > 0
+	}
+	if owners {
+		fmt.Fprintln(w, "KEY\tNAME\tSOURCE\tAVAILABLE\tOWNER")
+	} else {
+		fmt.Fprintln(w, "KEY\tNAME\tSOURCE\tAVAILABLE")
+	}
 	for _, s := range specs {
 		avail := "yes"
 		if !s.Available {
 			avail = "no"
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", s.Key, s.Name, s.Source, avail)
+		if owners {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", s.Key, s.Name, s.Source, avail, ownerOf(s))
+		} else {
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", s.Key, s.Name, s.Source, avail)
+		}
 	}
 	return w.Flush()
+}
+
+// ownerOf says whose value a CLI session reads for a spec: "you", a team's key, or the teams to choose from.
+func ownerOf(s Spec) string {
+	switch {
+	case s.Owner != nil && *s.Owner == "self":
+		if len(s.Teams) > 0 {
+			return "you (also " + strings.Join(s.Teams, ", ") + ")"
+		}
+		return "you"
+	case s.Owner != nil:
+		return "team " + *s.Owner
+	case len(s.Teams) > 0:
+		return "teams " + strings.Join(s.Teams, ", ") + ": choose with --team"
+	}
+	return ""
 }
 
 func get(args []string, sys IO) error {
