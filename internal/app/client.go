@@ -56,7 +56,7 @@ type APIError struct {
 	Spec     string // the spec asked for, empty for the list
 	Workload bool
 	Session  bool
-	Team     string // the team --team named, if any
+	Team     string // the team asked for, by --team or ?team=, if any
 	Claims   string // for a workload token: its issuer, audience and claims, which are not secret
 }
 
@@ -92,7 +92,8 @@ func (e *APIError) Error() string {
 		switch e.Status {
 		case http.StatusConflict:
 			return fmt.Sprintf("several of your teams hold %q and you hold none yourself%s. Choose one with "+
-				"--team KEY; `credroster ls` shows which teams hold it.", e.Spec, server)
+				"--team KEY, or %s%s?team=KEY in a config file; `credroster ls` shows which teams hold it.", e.Spec, server,
+				RefScheme, e.Spec)
 		case http.StatusUnauthorized:
 			return "Credroster did not accept the session: it expired or was ended, or your user is deactivated" +
 				server + ". Run `credroster login` to sign in again."
@@ -174,29 +175,38 @@ func isLoopback(host string) bool {
 // List returns the specs the token may read, and whether each has an active credential.
 func (c *Client) List() ([]Spec, error) {
 	var specs []Spec
-	if err := c.get("/api/v1/credentials", "", &specs); err != nil {
+	if err := c.get("/api/v1/credentials", "", c.team, &specs); err != nil {
 		return nil, err
 	}
 	return specs, nil
 }
 
-// Get reads the current value of a spec, by key or id.
-func (c *Client) Get(spec string) (*Value, error) {
+// Get reads the current value of a spec, by key or id: the team's shared value when the reference names a team,
+// else the one --team names, else whichever Credroster picks.
+func (c *Client) Get(ref Ref) (*Value, error) {
+	team := c.team
+	if ref.Team != "" {
+		if !c.session {
+			return nil, usagef("%s%s?team=%s: a team is for a session from `credroster login`; an exchange token "+
+				"reads as its owner and a workload as its identity", RefScheme, ref.Spec, ref.Team)
+		}
+		team = ref.Team
+	}
 	var v Value
-	if err := c.get("/api/v1/credentials/"+url.PathEscape(spec), spec, &v); err != nil {
+	if err := c.get("/api/v1/credentials/"+url.PathEscape(ref.Spec), ref.Spec, team, &v); err != nil {
 		return nil, err
 	}
 	return &v, nil
 }
 
-func (c *Client) get(path, spec string, out any) error {
+func (c *Client) get(path, spec, team string, out any) error {
 	target := c.base.String() + path
 	query := url.Values{}
 	if c.policy != "" {
 		query.Set("policy", c.policy)
 	}
-	if c.team != "" {
-		query.Set("team", c.team)
+	if team != "" {
+		query.Set("team", team)
 	}
 	if len(query) > 0 {
 		target += "?" + query.Encode()
@@ -231,7 +241,7 @@ func (c *Client) get(path, spec string, out any) error {
 				resp.StatusCode, resp.Header.Get("Location"))
 		}
 		apiErr := &APIError{Status: resp.StatusCode, Message: e.Message, Spec: spec, Workload: c.workload,
-			Session: c.session, Team: c.team}
+			Session: c.session, Team: team}
 		if c.workload {
 			apiErr.Claims = describeClaims(c.token)
 		}

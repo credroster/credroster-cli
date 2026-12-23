@@ -75,6 +75,8 @@ A --config file is dotenv; values of the form credroster://spec-key are read fro
 With a session from credroster login, you read your own credentials and your teams' shared ones. Your own value comes
 first; with none, the one team's that holds one. When several of your teams hold it:
   --team KEY           read that team's shared credential (also $CREDROSTER_TEAM); on ls, list only that team's
+  credroster://spec-key?team=KEY
+                       in a --config file or template: read that team's for this one value; wins over --team
 
 With an exchange token (people, scripts, agents):
   --url URL            Credroster's address (default $CREDROSTER_URL, then the saved login)
@@ -472,7 +474,7 @@ func get(args []string, sys IO) error {
 	if err != nil {
 		return err
 	}
-	v, err := client.Get(pos[0])
+	v, err := client.Get(Ref{Spec: pos[0]})
 	if err != nil {
 		return err
 	}
@@ -588,32 +590,32 @@ func (s *selection) entries(positional []string, client func() (*Client, error),
 
 // fetch reads every spec once and masks each value, failing on the first error so a program never starts with part
 // of its credentials.
-func fetch(specs []string, client *Client, m *masker) (map[string]string, error) {
-	values := map[string]string{}
-	for _, spec := range specs {
-		if _, done := values[spec]; done {
+func fetch(refs []Ref, client *Client, m *masker) (map[Ref]string, error) {
+	values := map[Ref]string{}
+	for _, ref := range refs {
+		if _, done := values[ref]; done {
 			continue
 		}
-		got, err := client.Get(spec)
+		got, err := client.Get(ref)
 		if err != nil {
 			return nil, err
 		}
 		if err := m.mask(got.Value); err != nil {
 			return nil, err
 		}
-		values[spec] = got.Value
+		values[ref] = got.Value
 	}
 	return values, nil
 }
 
 func fetchEntries(entries []Entry, client *Client, m *masker) ([]resolved, error) {
-	var specs []string
+	var refs []Ref
 	for _, e := range entries {
 		if e.Spec != "" {
-			specs = append(specs, e.Spec)
+			refs = append(refs, Ref{Spec: e.Spec, Team: e.Team})
 		}
 	}
-	values, err := fetch(specs, client, m)
+	values, err := fetch(refs, client, m)
 	if err != nil {
 		return nil, err
 	}
@@ -621,7 +623,7 @@ func fetchEntries(entries []Entry, client *Client, m *masker) ([]resolved, error
 	for _, e := range entries {
 		v := e.Plain
 		if e.Spec != "" {
-			v = values[e.Spec]
+			v = values[Ref{Spec: e.Spec, Team: e.Team}]
 		}
 		out = append(out, resolved{Entry: e, Value: v})
 	}
@@ -857,7 +859,7 @@ func inject(args []string, sys IO) error {
 	if err != nil {
 		return err
 	}
-	values := map[string]string{}
+	values := map[Ref]string{}
 	if len(refs) > 0 {
 		client, err := c.conn.resolve()
 		if err != nil {
