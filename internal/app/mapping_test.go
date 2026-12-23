@@ -24,6 +24,7 @@ export B = 'single # not a comment'
 C="esc\"aped\n" # comment
 D=plain value # comment
 E=
+F=credroster://deploy-key?team=ops
 `), "f")
 	if err != nil {
 		t.Fatal(err)
@@ -34,6 +35,7 @@ E=
 		{Name: "C", Plain: "esc\"aped\n", FromFile: true},
 		{Name: "D", Plain: "plain value", FromFile: true},
 		{Name: "E", Plain: "", FromFile: true},
+		{Name: "F", Spec: "deploy-key", Team: "ops", FromFile: true},
 	}
 	if len(entries) != len(want) {
 		t.Fatalf("%+v", entries)
@@ -43,7 +45,9 @@ E=
 			t.Errorf("%d: %+v, want %+v", i, entries[i], want[i])
 		}
 	}
-	for _, bad := range []string{"no-equals", "1A=x", `A="open`, "A=credroster://", "A=credroster://a/b"} {
+	for _, bad := range []string{"no-equals", "1A=x", `A="open`, "A=credroster://", "A=credroster://a/b",
+		"A=credroster://a?team=", "A=credroster://a?owner=ops", "A=credroster://a?team=ops&x=1",
+		"A=credroster://?team=ops"} {
 		if _, err := ParseDotenv(strings.NewReader(bad), "f"); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
